@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { HistoryEntry } from '../types';
+import { MAX_HISTORY } from '../log';
 
 export function useHistory() {
   const [history, setHistory] = useState<HistoryEntry[]>(() => {
@@ -15,7 +16,7 @@ export function useHistory() {
 
   const addEntry = (entry: Omit<HistoryEntry, 'id'>) => {
     const newEntry = { ...entry, id: Date.now().toString() };
-    setHistory(prev => [newEntry, ...prev].slice(0, 100));
+    setHistory(prev => [newEntry, ...prev].slice(0, MAX_HISTORY));
   };
 
   const updateEntry = (id: string, updates: Partial<HistoryEntry>) => {

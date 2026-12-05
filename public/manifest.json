@@ -19,5 +19,33 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "すぐ計算",
+      "short_name": "すぐ計算",
+      "description": "炭水化物を直接入れて計算",
+      "url": "/?quick=1",
+      "icons": [
+        {
+          "src": "/icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "打った単位だけ記録",
+      "short_name": "単位を記録",
+      "description": "計算なしで打った単位を記録",
+      "url": "/?quick=1&log=1",
+      "icons": [
+        {
+          "src": "/icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
   ]
 }

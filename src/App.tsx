@@ -12,6 +12,11 @@ import { useSettings } from './hooks/useSettings';
 import { useHistory } from './hooks/useHistory';
 import InstallBanner from './components/InstallBanner';
 import { parseCarbHandoff, handoffToFood, clearHandoffParams, type CarbHandoff } from './handoff';
+import InjectSheet from './components/InjectSheet';
+import { isQuickLaunch, isLogLaunch, clearLaunchParams } from './log';
+
+const GAISHOKU_URL = 'https://gaishoku-carb.vercel.app';
+const CARB_CHIPS = [10, 20, 30, 50];
 
 function roundToHalf(n: number): number {
   return Math.round(n * 2) / 2;
@@ -50,6 +55,11 @@ export default function App() {
   const [handoff, setHandoff] = useState<CarbHandoff | null>(null);
   useEffect(() => { clearHandoffParams(); }, []);
 
+  // ホーム画面のショートカット（?quick=1）から開いたら、炭水化物を直接打つ画面で始める
+  const [quick, setQuick] = useState(() => isQuickLaunch(window.location.search));
+  const [injectOpen, setInjectOpen] = useState(() => isLogLaunch(window.location.search));
+  useEffect(() => { clearLaunchParams(); }, []);
+
   const [totalCarbs, setTotalCarbs] = useState(0);
   const [foodSummary, setFoodSummary] = useState<string[]>([]);
   const [currentBg, setCurrentBg] = useState<string>('');
@@ -73,28 +83,40 @@ export default function App() {
 
   const canSave = totalCarbs > 0 || bg > 0;
 
-  const handleSave = () => {
-    if (!canSave) return;
+  // 「打った」単位を記録（計算なしで単位だけの記録もここ）
+  const handleRecord = (units: number, memo: string) => {
     const now = new Date();
     addEntry({
       date: now.toLocaleDateString('ja-JP'),
       time: now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
-      foods: foodSummary,
-      totalCarbs,
-      currentBg: bg,
-      mealBolus: roundToHalf(mealBolus),
-      correctionBolus: roundToHalf(correctionBolus),
-      totalBolus,
+      at: now.toISOString(),
+      mealTime,
+      foods: canSave ? foodSummary : [],
+      totalCarbs: canSave ? totalCarbs : 0,
+      currentBg: canSave ? bg : 0,
+      mealBolus: canSave ? roundToHalf(mealBolus) : 0,
+      correctionBolus: canSave ? roundToHalf(correctionBolus) : 0,
+      totalBolus: canSave ? totalBolus : 0,
+      actualBolus: units,
+      injected: true,
+      ...(memo ? { memo } : {}),
     });
+    setInjectOpen(false);
+    handleReset();
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const setDirectCarbs = (n: number) => {
+    const c = Math.min(300, Math.max(0, Math.round(n)));
+    setTotalCarbs(c);
+    setFoodSummary(c > 0 ? [`炭水化物 ${c}g（直接入力）`] : []);
   };
 
   const handleReset = () => {
     setTotalCarbs(0);
     setFoodSummary([]);
     setCurrentBg('');
-    setSaved(false);
     setHandoff(null);
     setPendingHandoff(null);
     setResetKey(k => k + 1);
@@ -261,11 +283,41 @@ export default function App() {
               <div>目安の値です。お店の公式値も確認し、主食やおかずを足す場合はこの下で追加してください。</div>
             </div>
           )}
-          <FoodSelector
-            key={resetKey}
-            initialSides={handoff ? [handoffToFood(handoff)] : undefined}
-            onChange={(carbs, summary) => { setTotalCarbs(carbs); setFoodSummary(summary); }}
-          />
+          {quick && !handoff ? (
+            <div style={{ background: '#fff', borderRadius: 16, padding: 14, boxShadow: '0 2px 6px rgba(0,0,0,0.07)' }}>
+              <div style={{ fontSize: 11, color: '#64748B', fontWeight: 700, marginBottom: 8 }}>⚡ 炭水化物を直接入力</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  key={resetKey}
+                  aria-label="炭水化物（g）"
+                  type="number" inputMode="numeric" autoFocus
+                  value={totalCarbs || ''}
+                  onChange={e => setDirectCarbs(parseFloat(e.target.value) || 0)}
+                  placeholder="例: 60"
+                  style={{ flex: 1, minWidth: 0, padding: '14px', borderRadius: 14, border: '1.5px solid #CBD5E1', fontSize: 26, fontWeight: 800, textAlign: 'center', outline: 'none', color: '#1E293B', boxSizing: 'border-box' }}
+                />
+                <span style={{ fontSize: 14, color: '#94A3B8', flexShrink: 0 }}>g</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                {CARB_CHIPS.map(c => (
+                  <button key={c} onClick={() => setDirectCarbs(totalCarbs + c)} style={{ flex: 1, padding: '8px 0', borderRadius: 10, border: '1px solid #BFDBFE', background: '#EFF6FF', color: '#2563EB', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>+{c}</button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button onClick={() => { setQuick(false); setTotalCarbs(0); setFoodSummary([]); setResetKey(k => k + 1); }} style={{ flex: 1, padding: '10px', borderRadius: 10, border: '1.5px solid #E2E8F0', background: '#F8FAFC', color: '#475569', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🍙 食べ物から選ぶ</button>
+                <a href={GAISHOKU_URL} target="_blank" rel="noopener noreferrer" style={{ flex: 1, padding: '10px', borderRadius: 10, border: '1.5px solid #FDBA74', background: '#FFF7ED', color: '#9A3412', fontSize: 12, fontWeight: 700, textAlign: 'center', textDecoration: 'none' }}>🥢 外食カーボ手帖</a>
+              </div>
+            </div>
+          ) : (
+            <>
+              <FoodSelector
+                key={resetKey}
+                initialSides={handoff ? [handoffToFood(handoff)] : undefined}
+                onChange={(carbs, summary) => { setTotalCarbs(carbs); setFoodSummary(summary); }}
+              />
+              <button onClick={() => { setQuick(true); setHandoff(null); setTotalCarbs(0); setFoodSummary([]); setResetKey(k => k + 1); }} style={{ marginTop: 8, width: '100%', padding: '9px', borderRadius: 10, border: '1px dashed #93C5FD', background: 'transparent', color: '#2563EB', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>⚡ 炭水化物の量を直接入れる</button>
+            </>
+          )}
         </section>
 
         {/* ②血糖入力 */}
@@ -399,18 +451,18 @@ export default function App() {
           リセット
         </button>
         <button
-          onClick={handleSave}
-          disabled={!canSave || saved}
+          onClick={() => setInjectOpen(true)}
+          disabled={saved}
           style={{
-            flex: 2, padding: '14px', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 700,
-            cursor: canSave ? 'pointer' : 'default',
-            background: saved ? '#DCFCE7' : canSave ? '#2563EB' : '#E2E8F0',
-            color: saved ? '#16A34A' : canSave ? '#fff' : '#94A3B8',
+            flex: 2, padding: '14px', borderRadius: 14, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+            border: canSave || saved ? 'none' : '1.5px solid #93C5FD',
+            background: saved ? '#DCFCE7' : canSave ? '#2563EB' : '#fff',
+            color: saved ? '#16A34A' : canSave ? '#fff' : '#2563EB',
             transition: 'all 0.2s',
             boxShadow: canSave && !saved ? '0 4px 14px rgba(37,99,235,0.35)' : 'none',
           }}
         >
-          {saved ? '✓ 保存しました' : '💾 履歴に保存'}
+          {saved ? '✓ 記録しました' : canSave ? '💉 打った → 記録' : '💉 単位だけ記録'}
         </button>
       </div>
 
@@ -419,7 +471,15 @@ export default function App() {
         <SettingsPanel settings={settings} onUpdate={updateSettings} onClose={() => setPage('home')} />
       )}
       {page === 'history' && (
-        <HistoryPanel history={history} onUpdate={updateEntry} onDelete={deleteEntry} onClear={clearHistory} onClose={() => setPage('home')} />
+        <HistoryPanel history={history} onLogUnits={() => { setPage('home'); handleReset(); setInjectOpen(true); }} onUpdate={updateEntry} onDelete={deleteEntry} onClear={clearHistory} onClose={() => setPage('home')} />
+      )}
+      {injectOpen && (
+        <InjectSheet
+          suggested={canSave ? totalBolus : null}
+          summary={canSave ? [totalCarbs > 0 ? `炭水化物 ${totalCarbs}g` : '', bg > 0 ? `血糖 ${bg}` : ''].filter(Boolean).join('・') : undefined}
+          onRecord={handleRecord}
+          onClose={() => setInjectOpen(false)}
+        />
       )}
       {hypoOpen && <HypoPanel onClose={() => setHypoOpen(false)} />}
       {showTerms && <ConsentScreen onAccept={() => setShowTerms(false)} viewOnly />}

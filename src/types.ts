@@ -20,4 +20,7 @@ export interface HistoryEntry {
   totalBolus: number;
   actualBolus?: number; // 実際に打った単位（修正後）
   memo?: string;
+  at?: string;          // 記録した日時（ISO）。CGMの波と突き合わせる用
+  mealTime?: 'morning' | 'noon' | 'evening';
+  injected?: boolean;   // 「打った」で記録したもの
 }

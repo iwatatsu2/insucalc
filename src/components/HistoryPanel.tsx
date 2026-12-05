@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { HistoryEntry } from '../types';
+import { toCsv, csvFileName } from '../log';
 
 interface Props {
   history: HistoryEntry[];
@@ -7,6 +8,20 @@ interface Props {
   onDelete: (id: string) => void;
   onClear: () => void;
   onClose: () => void;
+  onLogUnits: () => void;
+}
+
+// 本人が押した時だけ、端末にCSVファイルを保存する（外部への送信はしない）
+function downloadCsv(history: HistoryEntry[]) {
+  const blob = new Blob([toCsv(history)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = csvFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function EditModal({ entry, onSave, onDelete, onClose }: {
@@ -102,7 +117,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function HistoryPanel({ history, onUpdate, onDelete, onClear, onClose }: Props) {
+export default function HistoryPanel({ history, onUpdate, onDelete, onClear, onClose, onLogUnits }: Props) {
   const [editTarget, setEditTarget] = useState<HistoryEntry | null>(null);
 
   return (
@@ -128,20 +143,33 @@ export default function HistoryPanel({ history, onUpdate, onDelete, onClear, onC
             }}>×</button>
           </div>
 
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            <button onClick={onLogUnits} style={{ flex: 1, padding: '10px', borderRadius: 12, border: '1.5px solid #BFDBFE', background: '#EFF6FF', color: '#2563EB', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>💉 単位だけ記録</button>
+            <button onClick={() => downloadCsv(history)} disabled={history.length === 0} style={{ flex: 1, padding: '10px', borderRadius: 12, border: '1.5px solid #E2E8F0', background: '#F8FAFC', color: history.length ? '#475569' : '#CBD5E1', fontSize: 13, fontWeight: 700, cursor: history.length ? 'pointer' : 'default' }}>📤 CSVで書き出す</button>
+          </div>
+          {history.length > 0 && (
+            <p style={{ fontSize: 11, color: '#94A3B8', margin: '-6px 0 14px', lineHeight: 1.6 }}>
+              CSVは日時つきなので、CGM（リブレ・デクスコム）の書き出しと時刻で並べられます。診察時に主治医と一緒に見返す資料にどうぞ。
+            </p>
+          )}
           {history.length === 0 ? (
             <p style={{ textAlign: 'center', color: '#CBD5E1', padding: '40px 0' }}>履歴がありません</p>
           ) : (
             <>
               {history.map(entry => {
                 const displayBolus = entry.actualBolus ?? entry.totalBolus;
-                const isEdited = entry.actualBolus !== undefined && entry.actualBolus !== entry.totalBolus;
+                const unitsOnly = entry.injected && entry.foods.length === 0 && !entry.totalCarbs && !entry.currentBg;
+                const isEdited = !unitsOnly && entry.actualBolus !== undefined && entry.actualBolus !== entry.totalBolus;
                 return (
                   <div key={entry.id} style={{
                     background: '#F8FAFC', border: '1px solid #E2E8F0',
                     borderRadius: 16, padding: '14px', marginBottom: 10,
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                      <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 500 }}>{entry.date} {entry.time}</span>
+                      <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 500 }}>
+                        {entry.date} {entry.time}
+                        {entry.injected && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#DCFCE7', color: '#16A34A', fontSize: 10, fontWeight: 700 }}>💉 打った</span>}
+                      </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <div style={{ textAlign: 'right' }}>
                           <span style={{ fontSize: 18, fontWeight: 800, color: '#2563EB' }}>{displayBolus.toFixed(1)} 単位</span>
@@ -158,13 +186,13 @@ export default function HistoryPanel({ history, onUpdate, onDelete, onClear, onC
                       </div>
                     </div>
                     <div style={{ fontSize: 13, color: '#475569', marginBottom: 6, fontWeight: 500 }}>
-                      {entry.foods.length > 0 ? entry.foods.join('、') : '食事なし'}
+                      {unitsOnly ? '単位だけ記録' : entry.foods.length > 0 ? entry.foods.join('、') : '食事なし'}
                     </div>
-                    <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#94A3B8', flexWrap: 'wrap' }}>
+                    {!unitsOnly && <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#94A3B8', flexWrap: 'wrap' }}>
                       <span>炭水化物 {entry.totalCarbs}g</span>
                       <span>血糖 {entry.currentBg} mg/dL</span>
                       <span>食事 {entry.mealBolus.toFixed(1)} + 補正 {entry.correctionBolus.toFixed(1)}</span>
-                    </div>
+                    </div>}
                     {entry.memo && (
                       <div style={{ marginTop: 8, padding: '6px 10px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, fontSize: 12, color: '#92400E' }}>
                         📝 {entry.memo}
