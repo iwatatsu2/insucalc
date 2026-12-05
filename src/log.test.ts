@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clampUnits, entryTime, toCsv, CSV_HEADER, isQuickLaunch, localStamp } from './log';
+import { clampUnits, entryTime, toCsv, CSV_HEADER, isQuickLaunch, localStamp, labDoseHref } from './log';
 import type { HistoryEntry } from './types';
 
 const base: HistoryEntry = {
@@ -51,5 +51,18 @@ describe('isQuickLaunch', () => {
     expect(isQuickLaunch('?quick=1')).toBe(true);
     expect(isQuickLaunch('?quick=0')).toBe(false);
     expect(isQuickLaunch('')).toBe(false);
+  });
+});
+
+describe('labDoseHref', () => {
+  it('ラボの会員ホームに単位・炭水化物・食べたものを付ける', () => {
+    const u = new URL(labDoseHref(8, 60.4, ['牛丼', 'みそ汁']));
+    expect(u.origin + u.pathname).toBe('https://t1-lab.vercel.app/member');
+    expect(Object.fromEntries(u.searchParams)).toEqual({ dose: '8', carb: '60', food: '牛丼・みそ汁', from: 'insucalc' });
+  });
+  it('0は付けない・食べたものは40字まで', () => {
+    const u = new URL(labDoseHref(2, 0, ['あ'.repeat(60)]));
+    expect(u.searchParams.has('carb')).toBe(false);
+    expect(u.searchParams.get('food')).toHaveLength(40);
   });
 });

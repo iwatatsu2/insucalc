@@ -82,3 +82,24 @@ export function clearLaunchParams(): void {
   ['quick', 'log'].forEach(k => url.searchParams.delete(k));
   window.history.replaceState(null, '', url.pathname + url.search + url.hash);
 }
+
+// 1型ラボ（?from=t1lab で開いた時）の手帳へ「打った単位・炭水化物・食べたもの」を渡すリンク。行き先は固定（ラボ側でも本人が「残す」を押すまで入らない）
+export const LAB_MEMBER_URL = 'https://t1-lab.vercel.app/member';
+
+export function labDoseHref(units: number, carbs: number, foods: string[]): string {
+  const u = new URL(LAB_MEMBER_URL);
+  if (units > 0) u.searchParams.set('dose', String(clampUnits(units)));
+  if (carbs > 0) u.searchParams.set('carb', String(Math.min(300, Math.round(carbs))));
+  const food = foods.join('・').slice(0, 40);
+  if (food) u.searchParams.set('food', food);
+  u.searchParams.set('from', 'insucalc');
+  return u.toString();
+}
+
+export function openedFromLab(): boolean {
+  try {
+    return sessionStorage.getItem('t1lab-from') === '1';
+  } catch {
+    return false;
+  }
+}

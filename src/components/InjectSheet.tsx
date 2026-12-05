@@ -6,10 +6,11 @@ interface Props {
   summary?: string;
   onRecord: (units: number, memo: string) => void;
   onClose: () => void;
+  toLab?: (units: number) => string; // 1型ラボから開いた時だけ：記録してラボの手帳へ
 }
 
 // 「打った」単位を確かめてから記録する（計算値と違う量を打った時もここで直せる）
-export default function InjectSheet({ suggested, summary, onRecord, onClose }: Props) {
+export default function InjectSheet({ suggested, summary, onRecord, onClose, toLab }: Props) {
   const [units, setUnits] = useState(suggested ?? 0);
   const [memo, setMemo] = useState('');
   const step = (d: number) => setUnits(u => clampUnits(u + d));
@@ -66,6 +67,14 @@ export default function InjectSheet({ suggested, summary, onRecord, onClose }: P
             {units.toFixed(1)} 単位で記録
           </button>
         </div>
+        {toLab && units > 0 && (
+          <button
+            onClick={() => { const href = toLab(units); onRecord(units, memo.trim()); window.location.href = href; }}
+            style={{ width: '100%', marginTop: 10, padding: '13px', background: '#0b6b62', border: 'none', color: '#fff', borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+          >
+            🧪 記録して、1型ラボの手帳にも残す
+          </button>
+        )}
         <p style={{ fontSize: 10, color: '#94A3B8', textAlign: 'center', margin: '10px 0 0' }}>記録はこの端末の中だけに保存されます</p>
       </div>
     </div>

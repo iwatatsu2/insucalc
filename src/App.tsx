@@ -13,7 +13,7 @@ import { useHistory } from './hooks/useHistory';
 import InstallBanner from './components/InstallBanner';
 import { parseCarbHandoff, handoffToFood, clearHandoffParams, type CarbHandoff } from './handoff';
 import InjectSheet from './components/InjectSheet';
-import { isQuickLaunch, isLogLaunch, clearLaunchParams } from './log';
+import { isQuickLaunch, isLogLaunch, clearLaunchParams, labDoseHref, openedFromLab } from './log';
 
 const GAISHOKU_URL = 'https://gaishoku-carb.vercel.app';
 const CARB_CHIPS = [10, 20, 30, 50];
@@ -479,6 +479,7 @@ export default function App() {
           summary={canSave ? [totalCarbs > 0 ? `炭水化物 ${totalCarbs}g` : '', bg > 0 ? `血糖 ${bg}` : ''].filter(Boolean).join('・') : undefined}
           onRecord={handleRecord}
           onClose={() => setInjectOpen(false)}
+          toLab={openedFromLab() ? units => labDoseHref(units, canSave ? totalCarbs : 0, canSave ? foodSummary : []) : undefined}
         />
       )}
       {hypoOpen && <HypoPanel onClose={() => setHypoOpen(false)} />}
