@@ -5,6 +5,9 @@ interface Props {
   viewOnly?: boolean;
 }
 
+// 中身を変えたら版を上げて、もう一度読んでもらう（2.0＝設定は主治医の指示どおりに本人が入れる・2026-12-06）
+export const CONSENT_VERSION = '2.0';
+
 export default function ConsentScreen({ onAccept, viewOnly }: Props) {
   const [checked, setChecked] = useState(false);
   const [scrolledToBottom, setScrolledToBottom] = useState(false);
@@ -19,7 +22,7 @@ export default function ConsentScreen({ onAccept, viewOnly }: Props) {
   const handleAccept = () => {
     if (!checked) return;
     localStorage.setItem('insucalc_consent', JSON.stringify({
-      version: '1.0',
+      version: CONSENT_VERSION,
       acceptedAt: new Date().toISOString(),
     }));
     onAccept();
@@ -56,7 +59,7 @@ export default function ConsentScreen({ onAccept, viewOnly }: Props) {
       >
         <h2 style={{ fontSize: 16, fontWeight: 900, color: '#1E293B', marginTop: 0 }}>利用規約・免責事項</h2>
 
-        <p style={{ fontSize: 12, color: '#94A3B8' }}>最終更新日: 2026年4月19日</p>
+        <p style={{ fontSize: 12, color: '#94A3B8' }}>最終更新日: 2026年12月6日</p>
 
         <Section title="1. 本アプリの性質">
           <p>InsuCalc（以下「本アプリ」）は、糖質量およびインスリン投与量の<strong>参考計算</strong>を行うツールです。</p>
@@ -67,6 +70,8 @@ export default function ConsentScreen({ onAccept, viewOnly }: Props) {
 
         <Section title="2. 計算結果の取り扱い">
           <ul style={{ paddingLeft: 18, margin: '8px 0' }}>
+            <li><strong>CIR・ISF・目標血糖は、主治医から指示された値をご自身で入力してください。</strong>本アプリは初期値を持たず、記録や1日の総インスリン量などから値を決めたり変えたりしません。</li>
+            <li>計算は「炭水化物 ÷ CIR ＋ (現在血糖 − 目標) ÷ ISF」の四則演算のみで、途中の式をすべて表示します。</li>
             <li>本アプリが表示する計算結果は、あくまで<strong>参考値</strong>であり、医学的な助言・診断・処方を構成するものではありません。</li>
             <li>実際のインスリン投与量は、<strong>必ず担当医師の指示に従って</strong>決定してください。</li>
             <li>CIR（糖質/インスリン比）、ISF（インスリン感受性係数）、目標血糖値等のパラメータは個人差が大きく、体調・運動・ストレス・月経周期等により変動します。</li>

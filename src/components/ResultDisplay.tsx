@@ -4,10 +4,11 @@ interface Props {
   totalBolus: number;
   currentBg: number;
   warning: string | null;
+  lines?: string[];
   onHypoGuide?: () => void;
 }
 
-export default function ResultDisplay({ mealBolus, correctionBolus, totalBolus, currentBg, warning, onHypoGuide }: Props) {
+export default function ResultDisplay({ mealBolus, correctionBolus, totalBolus, currentBg, warning, lines, onHypoGuide }: Props) {
   const isHypo = currentBg > 0 && currentBg < 70;
   return (
     <div style={{
@@ -37,7 +38,7 @@ export default function ResultDisplay({ mealBolus, correctionBolus, totalBolus, 
       )}
 
       <div style={{ textAlign: 'center', marginBottom: 20 }}>
-        <div style={{ fontSize: 13, color: '#94A3B8', fontWeight: 600, marginBottom: 4 }}>投与インスリン量</div>
+        <div style={{ fontSize: 13, color: '#94A3B8', fontWeight: 600, marginBottom: 4 }}>計算の答え（電卓の結果）</div>
         <div style={{ fontSize: 64, fontWeight: 900, color: '#2563EB', lineHeight: 1, letterSpacing: '-3px' }}>
           {totalBolus.toFixed(1)}
         </div>
@@ -59,19 +60,28 @@ export default function ResultDisplay({ mealBolus, correctionBolus, totalBolus, 
         </div>
       </div>
 
+      {currentBg > 0 && (
       <div style={{
-        background: '#F8FAFC', borderRadius: 12, padding: '10px 14px',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        border: '1px solid #F1F5F9',
-      }}>
-        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 600 }}>現在血糖値</span>
-        <span style={{ fontSize: 16, fontWeight: 800, color: currentBg < 70 ? '#EF4444' : currentBg > 250 ? '#F97316' : '#1E293B' }}>
-          {currentBg} mg/dL
-        </span>
-      </div>
+          background: '#F8FAFC', borderRadius: 12, padding: '10px 14px',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          border: '1px solid #F1F5F9',
+        }}>
+          <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 600 }}>現在血糖値</span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: currentBg < 70 ? '#EF4444' : currentBg > 250 ? '#F97316' : '#1E293B' }}>
+            {currentBg} mg/dL
+          </span>
+        </div>
+      )}
 
-      <p style={{ fontSize: 10, color: '#CBD5E1', textAlign: 'center', marginTop: 12, lineHeight: 1.6 }}>
-        ※ この計算結果は参考値です。実際の投与量は担当医師の指示に従ってください。
+      {/* 途中の式（自分で検算できるように） */}
+      {lines && lines.length > 0 && (
+        <div data-testid="calc-lines" style={{ marginTop: 10, background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: 12, padding: '10px 14px', fontSize: 12, color: '#475569', lineHeight: 1.8, fontFamily: 'ui-monospace, Menlo, monospace' }}>
+          {lines.map(l => <div key={l}>{l}</div>)}
+        </div>
+      )}
+
+      <p style={{ fontSize: 10, color: '#94A3B8', textAlign: 'center', marginTop: 12, lineHeight: 1.6 }}>
+        ※ 主治医から指示された設定で、公開されている式どおりに計算した答えです。運動・体調・前のインスリンの残りは入っていません。打つ量は自分で決めてください。
       </p>
     </div>
   );

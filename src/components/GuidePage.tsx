@@ -66,7 +66,7 @@ const STEPS = [
       <>
         <P><strong>TDD（Total Daily Dose）</strong>は、1日に使用するインスリンの合計量です。</P>
         <Formula>TDD = ベーサル量 + 全ボーラスの合計（単位/日）</Formula>
-        <P>CIRとISFはこのTDDを元に自動計算されます。設定画面でTDDを入力してください。</P>
+        <P>主治医がCIR・ISFを決める時に参考にする数字の一つです。<strong>このアプリはTDDからCIR・ISFを決めません。</strong>設定には、主治医から指示された値をそのまま入れてください。</P>
       </>
     ),
   },
@@ -81,7 +81,7 @@ const STEPS = [
     body: (
       <>
         <P><strong>CIR（Carbohydrate-to-Insulin Ratio）</strong>は、インスリン1単位で処理できる炭水化物の量（g）です。</P>
-        <Formula sub="500ルール（目安）">CIR = 500 ÷ TDD</Formula>
+        <Formula sub="500ルール（主治医が設定を考える時の目安の一つ・アプリは使いません）">CIR = 500 ÷ TDD</Formula>
         <P>CIR = 10 なら「炭水化物10gにつき1単位」という意味です。</P>
         <KeyPoint color="#16A34A" bg="#DCFCE7">
           CIRは個人差・時間帯・体調で変わります。担当医と相談して設定してください。
@@ -100,11 +100,14 @@ const STEPS = [
     body: (
       <>
         <P><strong>ISF（Insulin Sensitivity Factor）</strong>は、インスリン1単位が血糖値を何mg/dL下げるかを表します。</P>
-        <Formula sub="1700ルール">ISF = 1700 ÷ TDD</Formula>
+        <Formula sub="1700ルール（主治医が設定を考える時の目安の一つ・アプリは使いません）">ISF = 1700 ÷ TDD</Formula>
         <Example color="#7C3AED" bg="#F5F3FF" border="#DDD6FE">
           TDD = 34単位 の場合<br />
           → 1700 ÷ 34 = <strong>50 mg/dL / 1単位</strong>
         </Example>
+        <KeyPoint color="#7C3AED" bg="#EDE9FE">
+          これは考え方の説明です。実際のISFは主治医が決めます。自分でこの式から設定を作らないでください。
+        </KeyPoint>
       </>
     ),
   },
@@ -119,7 +122,7 @@ const STEPS = [
     body: (
       <>
         <P>ステップ1で紹介した<strong>持効型インスリン</strong>（トレシーバ、ランタス等）を1日1〜2回、毎日決まった時間に注射します。</P>
-        <P>TDDにはこのベーサル量も含まれます。ベーサル量が変わればTDDも変わるため、CIR・ISFにも影響します。</P>
+        <P>TDDにはこのベーサル量も含まれます。設定を見直すかどうかは、主治医と相談して決めます。</P>
         <KeyPoint color="#64748B" bg="#F1F5F9">
           このアプリが計算するのは食事・補正ボーラスのみです。ベーサルは担当医の指示に従って投与してください。
         </KeyPoint>

@@ -1,31 +1,20 @@
 import { useState, useEffect } from 'react';
 import type { UserSettings } from '../types';
+import { cleanSettings } from '../bolus';
 
-const DEFAULT: UserSettings = {
-  cirMorning: 10,
-  cirNoon: 10,
-  cirEvening: 10,
-  isf: 50,
-  tdd: 30,
-  targetBg: 100,
-  basalDose: 10,
-};
-
+// 設定はこの端末の中だけ。読み直す時に、以前の初期値のまま・枠の外の値は空に戻す（src/bolus.ts）
 export function useSettings() {
   const [settings, setSettings] = useState<UserSettings>(() => {
     try {
-      const saved = localStorage.getItem('insulin_settings');
-      return saved ? { ...DEFAULT, ...JSON.parse(saved) } : DEFAULT;
-    } catch { return DEFAULT; }
+      return cleanSettings(JSON.parse(localStorage.getItem('insulin_settings') ?? 'null'));
+    } catch { return cleanSettings(null); }
   });
 
   useEffect(() => {
     localStorage.setItem('insulin_settings', JSON.stringify(settings));
   }, [settings]);
 
-  const updateSettings = (updates: Partial<UserSettings>) => {
-    setSettings(prev => ({ ...prev, ...updates }));
-  };
+  const saveSettings = (next: UserSettings) => setSettings(cleanSettings(next));
 
-  return { settings, updateSettings };
+  return { settings, saveSettings };
 }

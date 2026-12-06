@@ -7,22 +7,18 @@ import GuidePage from './components/GuidePage';
 import AboutPage from './components/AboutPage';
 import DrawerMenu from './components/DrawerMenu';
 import HypoPanel from './components/HypoPanel';
-import ConsentScreen from './components/ConsentScreen';
+import ConsentScreen, { CONSENT_VERSION } from './components/ConsentScreen';
 import { useSettings } from './hooks/useSettings';
 import { useHistory } from './hooks/useHistory';
 import InstallBanner from './components/InstallBanner';
 import { parseCarbHandoff, handoffToFood, clearHandoffParams, type CarbHandoff } from './handoff';
 import InjectSheet from './components/InjectSheet';
 import { isQuickLaunch, isLogLaunch, clearLaunchParams, labDoseHref, openedFromLab } from './log';
+import { calcBolus, cirOf, roundToHalf, type MealTime } from './bolus';
 
 const GAISHOKU_URL = 'https://gaishoku-carb.vercel.app';
 const CARB_CHIPS = [10, 20, 30, 50];
 
-function roundToHalf(n: number): number {
-  return Math.round(n * 2) / 2;
-}
-
-type MealTime = 'morning' | 'noon' | 'evening';
 
 function getMealTime(): MealTime {
   const h = new Date().getHours();
@@ -40,10 +36,12 @@ const MEAL_TIME_LABEL: Record<MealTime, string> = {
 type Page = 'home' | 'guide' | 'history' | 'settings' | 'about';
 
 export default function App() {
-  const { settings, updateSettings } = useSettings();
+  const { settings, saveSettings } = useSettings();
   const { history, addEntry, updateEntry, deleteEntry, clearHistory } = useHistory();
 
-  const [consented, setConsented] = useState(() => !!localStorage.getItem('insucalc_consent'));
+  const [consented, setConsented] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('insucalc_consent') ?? 'null')?.version === CONSENT_VERSION; } catch { return false; }
+  });
   const [page, setPage] = useState<Page>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hypoOpen, setHypoOpen] = useState(false);
@@ -68,20 +66,20 @@ export default function App() {
   const [mealTime, setMealTime] = useState<MealTime>(getMealTime());
   const [bannerDismissed, setBannerDismissed] = useState(() => !!localStorage.getItem('insucalc_banner_confirmed'));
 
-  const cirKey = `cir${mealTime.charAt(0).toUpperCase()}${mealTime.slice(1)}` as 'cirMorning' | 'cirNoon' | 'cirEvening';
-  const cir = settings[cirKey];
+  const cir = cirOf(settings, mealTime);
 
   const bg = parseFloat(currentBg) || 0;
-  const mealBolus = totalCarbs > 0 ? totalCarbs / cir : 0;
-  const rawCorrection = bg > 0 ? (bg - settings.targetBg) / settings.isf : 0;
-  const correctionBolus = Math.max(0, rawCorrection);
-  const totalBolus = roundToHalf(mealBolus + correctionBolus);
+  // 計算は src/bolus.ts（主治医の指示の確認と必要な設定がそろった時だけ・公知の式の四則演算）
+  const result = calcBolus(settings, totalCarbs, bg, mealTime);
+  const mealBolus = result.ok ? result.meal : 0;
+  const correctionBolus = result.ok ? result.correction : 0;
+  const totalBolus = result.ok ? result.total : 0;
 
   let warning: string | null = null;
   if (bg > 0 && bg < 50) warning = '低血糖の可能性があります（血糖 < 50）。直ちに補食してください。';
   else if (bg > 400) warning = '血糖値が非常に高い（> 400）。緊急の対応が必要な可能性があります。';
 
-  const canSave = totalCarbs > 0 || bg > 0;
+  const canSave = (totalCarbs > 0 || bg > 0) && result.ok;
 
   // 「打った」単位を記録（計算なしで単位だけの記録もここ）
   const handleRecord = (units: number, memo: string) => {
@@ -246,9 +244,9 @@ export default function App() {
         {/* パラメータ表示 */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           {[
-            { label: `CIR（${MEAL_TIME_LABEL[mealTime]}）`, value: cir, color: '#2563EB' },
-            { label: 'ISF', value: settings.isf, color: '#7C3AED' },
-            { label: '目標血糖', value: `${settings.targetBg}`, color: '#0EA5E9' },
+            { label: `CIR（${MEAL_TIME_LABEL[mealTime]}）`, value: cir ?? '—', color: '#2563EB' },
+            { label: 'ISF', value: settings.isf ?? '—', color: '#7C3AED' },
+            { label: '目標血糖', value: settings.targetBg ?? '—', color: '#0EA5E9' },
           ].map(item => (
             <div key={item.label} style={{
               flex: 1, background: '#fff', border: '1.5px solid #E2E8F0',
@@ -353,14 +351,22 @@ export default function App() {
               <span style={{ background: '#2563EB', color: '#fff', borderRadius: '50%', width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, flexShrink: 0 }}>3</span>
               計算結果
             </h2>
-            <ResultDisplay
-              mealBolus={roundToHalf(mealBolus)}
-              correctionBolus={roundToHalf(correctionBolus)}
-              totalBolus={totalBolus}
-              currentBg={bg}
-              warning={warning}
-              onHypoGuide={() => setHypoOpen(true)}
-            />
+            {result.ok ? (
+              <ResultDisplay
+                mealBolus={roundToHalf(mealBolus)}
+                correctionBolus={roundToHalf(correctionBolus)}
+                totalBolus={totalBolus}
+                currentBg={bg}
+                warning={warning}
+                lines={result.lines}
+                onHypoGuide={() => setHypoOpen(true)}
+              />
+            ) : (
+              <div style={{ background: '#fff', border: '1.5px solid #E2E8F0', borderRadius: 20, padding: '16px', fontSize: 13, color: '#475569', lineHeight: 1.7 }} data-testid="calc-missing">
+                <div>「{result.missing.join('・')}」がまだなので、計算できません。</div>
+                <button onClick={() => setPage('settings')} style={{ marginTop: 10, width: '100%', padding: '12px', borderRadius: 12, border: 'none', background: '#2563EB', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>⚙️ 主治医から指示された値を入れる</button>
+              </div>
+            )}
           </section>
         )}
         {/* 免責事項 */}
@@ -468,7 +474,7 @@ export default function App() {
 
       {/* 設定・履歴はオーバーレイパネル */}
       {page === 'settings' && (
-        <SettingsPanel settings={settings} onUpdate={updateSettings} onClose={() => setPage('home')} />
+        <SettingsPanel settings={settings} onSave={saveSettings} onClose={() => setPage('home')} />
       )}
       {page === 'history' && (
         <HistoryPanel history={history} onLogUnits={() => { setPage('home'); handleReset(); setInjectOpen(true); }} onUpdate={updateEntry} onDelete={deleteEntry} onClear={clearHistory} onClose={() => setPage('home')} />

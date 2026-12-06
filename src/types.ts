@@ -1,11 +1,11 @@
+// 設定は主治医が指示した値を本人が入れる。初期値なし（null＝未入力）・TDDなどからアプリが自動で決めない（src/bolus.ts）
 export interface UserSettings {
-  cirMorning: number; // 朝（5〜10時）の炭水化物/インスリン比
-  cirNoon: number;    // 昼（11〜16時）の炭水化物/インスリン比
-  cirEvening: number; // 夜（17〜翌4時）の炭水化物/インスリン比
-  isf: number;        // インスリン効果値
-  tdd: number;        // 1日総インスリン量
-  targetBg: number;   // 目標血糖 mg/dL
-  basalDose: number;  // 1日ベーサル量
+  cirMorning: number | null; // 朝（5〜10時）の炭水化物/インスリン比
+  cirNoon: number | null;    // 昼（11〜16時）の炭水化物/インスリン比
+  cirEvening: number | null; // 夜（17〜翌4時）の炭水化物/インスリン比
+  isf: number | null;        // インスリン効果値
+  targetBg: number | null;   // 目標血糖 mg/dL
+  confirmedAt?: string;      // 「主治医から指示された値です」を確認した日時
 }
 
 export interface HistoryEntry {
